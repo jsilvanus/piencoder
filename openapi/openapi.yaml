@@ -1,0 +1,533 @@
+openapi: 3.1.0
+info:
+  title: PiEncoder API
+  version: 1.0.0
+  description: Matrox Monarch HDX Encoder Control API
+  contact:
+    name: Pi Ecosystem
+  license:
+    name: MIT
+servers:
+  - url: http://localhost:3104
+    description: Default local server
+  - url: http://{host}:3104
+    variables:
+      host:
+        default: localhost
+        description: Encoder service hostname
+
+paths:
+  /health:
+    get:
+      summary: Health check
+      operationId: getHealthCheck
+      tags:
+        - System
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum: [ok]
+                  service:
+                    type: string
+                    example: piencoder
+
+  /api/v1/health:
+    get:
+      summary: Health check (API v1)
+      operationId: getHealthCheckV1
+      tags:
+        - System
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum: [ok]
+                  service:
+                    type: string
+                    example: piencoder
+
+  /events:
+    get:
+      summary: Server-Sent Events stream
+      operationId: getEventsStream
+      tags:
+        - Events
+      description: Connect to receive real-time encoder events
+      responses:
+        '200':
+          description: Event stream established
+          headers:
+            Content-Type:
+              schema:
+                type: string
+                example: text/event-stream
+            Cache-Control:
+              schema:
+                type: string
+                example: no-cache
+          content:
+            text/event-stream:
+              schema:
+                type: object
+
+  /api/v1/events:
+    get:
+      summary: Server-Sent Events stream (API v1)
+      operationId: getEventsStreamV1
+      tags:
+        - Events
+      responses:
+        '200':
+          description: Event stream established
+          content:
+            text/event-stream: {}
+
+  /api/v1/encoders:
+    get:
+      summary: List all encoders
+      operationId: listEncoders
+      tags:
+        - Encoders
+      description: Returns list of all configured encoder devices
+      responses:
+        '200':
+          description: List of encoders
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/EncoderDevice'
+                  id:
+                    type: integer
+                  status:
+                    type: string
+                  model:
+                    type: string
+
+  /api/v1/encoder:
+    get:
+      summary: Get primary encoder (backward compatible)
+      operationId: getPrimaryEncoder
+      tags:
+        - Encoders
+      description: Returns the primary encoder (encoder #1) or first available
+      responses:
+        '200':
+          description: Primary encoder information
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EncoderDevice'
+
+  /api/v1/encoder/start:
+    post:
+      summary: Start encoder
+      operationId: startEncoder
+      tags:
+        - Control
+      description: Start recording on specified encoder or channel
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                encoder:
+                  type: integer
+                  description: Encoder number (1 or 2)
+                  example: 1
+                channel:
+                  type: integer
+                  description: Channel number (1, 2, or "both")
+                  example: 1
+      responses:
+        '200':
+          description: Encoder started
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                  timestamp:
+                    type: string
+                    format: date-time
+        '422':
+          description: Invalid channel specification
+        '502':
+          description: Encoder unreachable
+        '503':
+          description: Encoder not configured or busy
+
+  /api/v1/encoder/stop:
+    post:
+      summary: Stop encoder
+      operationId: stopEncoder
+      tags:
+        - Control
+      description: Stop recording on specified encoder or channel
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                encoder:
+                  type: integer
+                channel:
+                  type: integer
+      responses:
+        '200':
+          description: Encoder stopped
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                  timestamp:
+                    type: string
+                    format: date-time
+        '422':
+          description: Invalid channel specification
+        '502':
+          description: Encoder unreachable
+        '503':
+          description: Encoder not configured
+
+  /api/v1/encoder/input:
+    get:
+      summary: Get encoder input status
+      operationId: getEncoderInput
+      tags:
+        - Input
+      description: Returns current input status and format detection
+      responses:
+        '200':
+          description: Input status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  videoInputPresent:
+                    type: boolean
+                  resolution:
+                    type: string
+                    example: "1920x1080@60"
+                  colorSpace:
+                    type: string
+                  frameRate:
+                    type: number
+                  bitDepth:
+                    type: integer
+        '502':
+          description: Encoder unreachable
+        '503':
+          description: Encoder not configured
+
+  /api/v1/encoder/settings:
+    get:
+      summary: Get encoder settings
+      operationId: getEncoderSettings
+      tags:
+        - Settings
+      description: Returns current encoding settings and configuration
+      responses:
+        '200':
+          description: Encoder settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EncoderSettings'
+        '502':
+          description: Encoder unreachable
+        '503':
+          description: Encoder not configured
+
+    post:
+      summary: Update encoder settings
+      operationId: updateEncoderSettings
+      tags:
+        - Settings
+      description: Update encoding parameters
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EncoderSettingsUpdate'
+      responses:
+        '200':
+          description: Settings updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EncoderSettings'
+        '422':
+          description: Invalid settings
+        '502':
+          description: Encoder unreachable
+        '503':
+          description: Encoder not configured
+
+  /api/v1/encoder/profiles:
+    get:
+      summary: List encoding profiles
+      operationId: listEncodingProfiles
+      tags:
+        - Settings
+      description: Returns available encoding profile presets
+      responses:
+        '200':
+          description: List of profiles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                    codec:
+                      type: string
+                    bitrate:
+                      type: string
+                    resolution:
+                      type: string
+
+  /api/v1/encoder/channel/{channelId}:
+    get:
+      summary: Get specific channel status
+      operationId: getChannelStatus
+      tags:
+        - Channels
+      parameters:
+        - name: channelId
+          in: path
+          required: true
+          schema:
+            type: integer
+            enum: [1, 2]
+      responses:
+        '200':
+          description: Channel status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  status:
+                    type: string
+                    enum: [recording, stopped, idle, error]
+                  codec:
+                    type: string
+                  bitrate:
+                    type: integer
+                  frameRate:
+                    type: number
+                  resolution:
+                    type: string
+        '404':
+          description: Channel not found
+        '502':
+          description: Encoder unreachable
+
+  /api/v1/encoder/channel/{channelId}/start:
+    post:
+      summary: Start recording on specific channel
+      operationId: startChannel
+      tags:
+        - Channels
+      parameters:
+        - name: channelId
+          in: path
+          required: true
+          schema:
+            type: integer
+            enum: [1, 2]
+      responses:
+        '200':
+          description: Channel started
+        '404':
+          description: Channel not found
+        '502':
+          description: Encoder unreachable
+
+  /api/v1/encoder/channel/{channelId}/stop:
+    post:
+      summary: Stop recording on specific channel
+      operationId: stopChannel
+      tags:
+        - Channels
+      parameters:
+        - name: channelId
+          in: path
+          required: true
+          schema:
+            type: integer
+            enum: [1, 2]
+      responses:
+        '200':
+          description: Channel stopped
+        '404':
+          description: Channel not found
+        '502':
+          description: Encoder unreachable
+
+  /api/v1/encoder/stats:
+    get:
+      summary: Get encoder statistics
+      operationId: getEncoderStats
+      tags:
+        - Statistics
+      description: Returns real-time encoding statistics
+      responses:
+        '200':
+          description: Encoder statistics
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  cpuUsage:
+                    type: number
+                    description: CPU usage percentage
+                  gpuUsage:
+                    type: number
+                    description: GPU usage percentage
+                  temperature:
+                    type: number
+                    description: Device temperature in Celsius
+                  droppedFrames:
+                    type: integer
+                  encodedFrames:
+                    type: integer
+                  uptime:
+                    type: integer
+                    description: Uptime in seconds
+
+components:
+  schemas:
+    EncoderDevice:
+      type: object
+      properties:
+        id:
+          type: integer
+          enum: [1, 2]
+        status:
+          type: string
+          enum: [recording, stopped, idle, error, unreachable]
+        model:
+          type: string
+          example: "Matrox Monarch HDX"
+        channels:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              status:
+                type: string
+              bitrate:
+                type: integer
+              frameRate:
+                type: number
+        input:
+          type: object
+          properties:
+            resolution:
+              type: string
+            frameRate:
+              type: number
+
+    EncoderSettings:
+      type: object
+      properties:
+        videoCodec:
+          type: string
+          enum: [H.264, H.265, ProRes, DNxHD]
+        audioCodec:
+          type: string
+          enum: [AAC, PCM, Dolby]
+        videoBitrate:
+          type: string
+          example: "50 Mbps"
+        audioSampleRate:
+          type: integer
+          example: 48000
+        resolution:
+          type: string
+          example: "1920x1080"
+        frameRate:
+          type: number
+          example: 59.94
+        recordingFormat:
+          type: string
+          enum: [QuickTime, MXF, MP4]
+        storageLocation:
+          type: string
+        autoRecord:
+          type: boolean
+
+    EncoderSettingsUpdate:
+      type: object
+      properties:
+        videoCodec:
+          type: string
+          enum: [H.264, H.265, ProRes, DNxHD]
+        videoBitrate:
+          type: string
+        audioCodec:
+          type: string
+        resolution:
+          type: string
+        frameRate:
+          type: number
+        recordingFormat:
+          type: string
+        autoRecord:
+          type: boolean
+
+tags:
+  - name: System
+    description: System health and status
+  - name: Events
+    description: Real-time event streaming
+  - name: Encoders
+    description: Encoder device management
+  - name: Control
+    description: Encoder start/stop control
+  - name: Input
+    description: Input source status
+  - name: Settings
+    description: Encoding settings and profiles
+  - name: Channels
+    description: Individual channel control
+  - name: Statistics
+    description: Real-time statistics and metrics
