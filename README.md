@@ -34,3 +34,11 @@ Hardware streaming encoder controller microservice for the Raspberry Pi producti
 ## License
 
 ISC
+
+## Access levels
+
+Shared contract: piecosystem `docs/access-levels.md`. Five levels: view, content-creation, operate, setup, admin.
+
+- `PIENCODER_KEY_<LEVEL>` holds one key per level. `PIENCODER_ACCESS_ENFORCE`: `off` (default, unchanged), `log`, `on`.
+- Start and stop are operate. Encoder settings and RTMP destinations are setup. The device password stays outside this model.
+- `/health` and `/api/v1/health` stay open.
