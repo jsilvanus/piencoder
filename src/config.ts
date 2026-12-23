@@ -7,7 +7,11 @@ export interface EncoderUnitConfig {
   https: boolean;
 }
 
+import { readAccessConfig, type AccessConfig } from "./access.js";
+
 export interface AppConfig {
+  /** Access levels (docs/access-levels). */
+  access?: AccessConfig | undefined;
   port: number;
   host: string;
   mode: "production" | "simulation";
@@ -63,5 +67,5 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     });
   }
 
-  return { port, host, mode, encoders };
+  return { access: readAccessConfig(env, "PIENCODER"), port, host, mode, encoders };
 }
